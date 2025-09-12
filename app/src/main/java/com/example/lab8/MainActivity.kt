@@ -29,9 +29,21 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.lab8.ui.theme.Lab8Theme
+import kotlinx.serialization.Serializable
+
+// Definir las rutas como objetos serializables
+@Serializable
+object LoginRoute
+
+@Serializable
+object CharactersRoute
+
+@Serializable
+data class CharacterDetailRoute(val characterId: Int)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,32 +63,32 @@ fun RickAndMortyApp() {
 
     NavHost(
         navController = navController,
-        startDestination = "login"
+        startDestination = LoginRoute
     ) {
-        composable("login") {
+        composable<LoginRoute> {
             LoginScreen(
                 onStartClick = {
                     // Navegar sin agregar login al backstack
-                    navController.navigate("characters") {
-                        popUpTo("login") { inclusive = true }
+                    navController.navigate(CharactersRoute) {
+                        popUpTo(LoginRoute) { inclusive = true }
                     }
                 }
             )
         }
 
-        composable("characters") {
+        composable<CharactersRoute> {
             CharactersScreen(
                 navController = navController,
                 onCharacterClick = { characterId ->
-                    navController.navigate("character_detail/$characterId")
+                    navController.navigate(CharacterDetailRoute(characterId = characterId))
                 }
             )
         }
 
-        composable("character_detail/{characterId}") { backStackEntry ->
-            val characterId = backStackEntry.arguments?.getString("characterId")?.toIntOrNull() ?: 1
+        composable<CharacterDetailRoute> { backStackEntry ->
+            val characterDetailRoute = backStackEntry.toRoute<CharacterDetailRoute>()
             CharacterDetailScreen(
-                characterId = characterId,
+                characterId = characterDetailRoute.characterId,
                 onBackClick = {
                     navController.popBackStack()
                 }
@@ -136,7 +148,7 @@ fun LoginScreen(
 
         // Nombre y carné (CAMBIA ESTO POR TUS DATOS)
         Text(
-            text = "Juan Jose Rivas - 24856",
+            text = "Juan Jose Rivas Alvarez - 24856",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
