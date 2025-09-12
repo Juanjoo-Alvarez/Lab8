@@ -146,7 +146,7 @@ fun LoginScreen(
             )
         }
 
-        // Nombre y carné (CAMBIA ESTO POR TUS DATOS)
+        
         Text(
             text = "Juan Jose Rivas Alvarez - 24856",
             style = MaterialTheme.typography.bodyMedium,
