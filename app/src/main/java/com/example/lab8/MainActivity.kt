@@ -2,6 +2,7 @@ package com.example.lab8
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -11,13 +12,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -25,25 +28,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.lab8.ui.theme.Lab8Theme
-import kotlinx.serialization.Serializable
-
-// Definir las rutas como objetos serializables
-@Serializable
-object LoginRoute
-
-@Serializable
-object CharactersRoute
-
-@Serializable
-data class CharacterDetailRoute(val characterId: Int)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,39 +56,198 @@ fun RickAndMortyApp() {
 
     NavHost(
         navController = navController,
-        startDestination = LoginRoute
+        startDestination = "login"
     ) {
-        composable<LoginRoute> {
+        // Pantalla de login
+        composable("login") {
             LoginScreen(
                 onStartClick = {
-                    // Navegar sin agregar login al backstack
-                    navController.navigate(CharactersRoute) {
-                        popUpTo(LoginRoute) { inclusive = true }
+                    navController.navigate("home") {
+                        popUpTo("login") { inclusive = true }
                     }
                 }
             )
         }
 
-        composable<CharactersRoute> {
+        // Pantalla principal con BottomNav
+        composable("home") {
+            HomeScreen()
+        }
+    }
+}
+
+@Composable
+fun HomeScreen() {
+    val navController = rememberNavController()
+    val items = listOf("characters_graph", "locations_graph", "profile_graph")
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = navController.currentDestination?.route?.startsWith("characters") == true,
+                    onClick = { navController.navigate("characters_graph") },
+                    label = { Text("Characters") },
+                    icon = { Icon(Icons.Default.Person, contentDescription = null) }
+                )
+                NavigationBarItem(
+                    selected = navController.currentDestination?.route?.startsWith("locations") == true,
+                    onClick = { navController.navigate("locations_graph") },
+                    label = { Text("Locations") },
+                    icon = { Icon(Icons.Default.Place, contentDescription = null) }
+                )
+                NavigationBarItem(
+                    selected = navController.currentDestination?.route?.startsWith("profile") == true,
+                    onClick = { navController.navigate("profile_graph") },
+                    label = { Text("Profile") },
+                    icon = { Icon(Icons.Default.AccountCircle, contentDescription = null) }
+                )
+            }
+        }
+    ) { paddingValues ->
+        NavHost(
+            navController = navController,
+            startDestination = "characters_graph",
+            modifier = Modifier.padding(paddingValues)
+        ) {
+            charactersGraph(navController)
+            locationsGraph(navController)
+            profileGraph(navController)
+        }
+    }
+}
+
+fun NavGraphBuilder.charactersGraph(rootNavController: NavHostController) {
+    navigation(startDestination = "characters", route = "characters_graph") {
+        composable("characters") {
             CharactersScreen(
-                navController = navController,
-                onCharacterClick = { characterId ->
-                    navController.navigate(CharacterDetailRoute(characterId = characterId))
+                navController = rootNavController,
+                onCharacterClick = { id ->
+                    rootNavController.navigate("character_detail/$id")
                 }
             )
         }
-
-        composable<CharacterDetailRoute> { backStackEntry ->
-            val characterDetailRoute = backStackEntry.toRoute<CharacterDetailRoute>()
+        composable("character_detail/{characterId}") { backStackEntry ->
+            val id = backStackEntry.arguments?.getString("characterId")?.toIntOrNull() ?: 1
             CharacterDetailScreen(
-                characterId = characterDetailRoute.characterId,
-                onBackClick = {
-                    navController.popBackStack()
+                characterId = id,
+                onBackClick = { rootNavController.popBackStack() }
+            )
+        }
+    }
+}
+
+fun NavGraphBuilder.locationsGraph(rootNavController: NavHostController) {
+    navigation(startDestination = "locations", route = "locations_graph") {
+        composable("locations") {
+            LocationsScreen(
+                onLocationClick = { id ->
+                    rootNavController.navigate("location_detail/$id")
+                }
+            )
+        }
+        composable("location_detail/{locationId}") { backStackEntry ->
+            val id = backStackEntry.arguments?.getString("locationId")?.toIntOrNull() ?: 1
+            LocationDetailScreen(
+                locationId = id,
+                onBackClick = { rootNavController.popBackStack() }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LocationsScreen(onLocationClick: (Int) -> Unit) {
+    val locations = LocationDb.getAllLocations()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Locations", color = MaterialTheme.colorScheme.onPrimary) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+    ) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(locations) { location ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onLocationClick(location.id) }
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(location.name, style = MaterialTheme.typography.titleMedium)
+                        Text("Type: ${location.type}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LocationDetailScreen(locationId: Int, onBackClick: () -> Unit) {
+    val location = LocationDb.getLocationById(locationId)
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Location details", color = MaterialTheme.colorScheme.onPrimary) },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onPrimary)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+    ) { paddingValues ->
+        location?.let {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("ID: ${it.id}", style = MaterialTheme.typography.bodyLarge)
+                Text("Name: ${it.name}", style = MaterialTheme.typography.bodyLarge)
+                Text("Type: ${it.type}", style = MaterialTheme.typography.bodyLarge)
+                Text("Dimension: ${it.dimension}", style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+fun NavGraphBuilder.profileGraph(rootNavController: NavHostController) {
+    navigation(startDestination = "profile", route = "profile_graph") {
+        composable("profile") {
+            ProfileScreen(
+                onLogoutClick = {
+                    rootNavController.navigate("login") {
+                        popUpTo("home") { inclusive = true }
+                    }
                 }
             )
         }
     }
 }
+
+
 
 @Composable
 fun LoginScreen(
@@ -122,7 +274,7 @@ fun LoginScreen(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Rick & Morty\nLOGO",
+                text = "Rick & Morty",
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -146,7 +298,7 @@ fun LoginScreen(
             )
         }
 
-        
+
         Text(
             text = "Juan Jose Rivas Alvarez - 24856",
             style = MaterialTheme.typography.bodyMedium,
@@ -200,7 +352,7 @@ fun CharactersScreen(
     }
 
     // Manejar back button para cerrar la app
-    androidx.activity.compose.BackHandler {
+    BackHandler {
         (context as ComponentActivity).finish()
     }
 }
@@ -365,6 +517,71 @@ fun CharacterDetailItem(
         )
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(
+    onLogoutClick: () -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Profile", color = MaterialTheme.colorScheme.onPrimary) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            // Imagen de perfil
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data("https://i.imgur.com/0y8Ftya.png") // 🔥 Cambia por tu imagen personal o una que te represente
+                    .crossfade(true)
+                    .build(),
+                contentDescription = "Profile picture",
+                modifier = Modifier
+                    .size(140.dp)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+
+            // Nombre y carné
+            Text(
+                text = "Juan José Rivas Alvarez",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Carné: 24856",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(40.dp))
+
+            // Botón de cerrar sesión
+            Button(
+                onClick = onLogoutClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Cerrar sesión")
+            }
+        }
+    }
+}
+
+
+
 
 @Preview(showBackground = true)
 @Composable
