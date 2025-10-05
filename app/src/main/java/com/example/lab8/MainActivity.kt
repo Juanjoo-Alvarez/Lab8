@@ -25,9 +25,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -58,7 +58,6 @@ fun RickAndMortyApp() {
         navController = navController,
         startDestination = "login"
     ) {
-        // Pantalla de login
         composable("login") {
             LoginScreen(
                 onStartClick = {
@@ -69,7 +68,6 @@ fun RickAndMortyApp() {
             )
         }
 
-        // Pantalla principal con BottomNav
         composable("home") {
             HomeScreen()
         }
@@ -79,7 +77,6 @@ fun RickAndMortyApp() {
 @Composable
 fun HomeScreen() {
     val navController = rememberNavController()
-    val items = listOf("characters_graph", "locations_graph", "profile_graph")
 
     Scaffold(
         bottomBar = {
@@ -127,10 +124,8 @@ fun NavGraphBuilder.charactersGraph(rootNavController: NavHostController) {
                 }
             )
         }
-        composable("character_detail/{characterId}") { backStackEntry ->
-            val id = backStackEntry.arguments?.getString("characterId")?.toIntOrNull() ?: 1
+        composable("character_detail/{characterId}") {
             CharacterDetailScreen(
-                characterId = id,
                 onBackClick = { rootNavController.popBackStack() }
             )
         }
@@ -146,91 +141,13 @@ fun NavGraphBuilder.locationsGraph(rootNavController: NavHostController) {
                 }
             )
         }
-        composable("location_detail/{locationId}") { backStackEntry ->
-            val id = backStackEntry.arguments?.getString("locationId")?.toIntOrNull() ?: 1
+        composable("location_detail/{locationId}") {
             LocationDetailScreen(
-                locationId = id,
                 onBackClick = { rootNavController.popBackStack() }
             )
         }
     }
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LocationsScreen(onLocationClick: (Int) -> Unit) {
-    val locations = LocationDb.getAllLocations()
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Locations", color = MaterialTheme.colorScheme.onPrimary) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            )
-        }
-    ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(locations) { location ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onLocationClick(location.id) }
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(location.name, style = MaterialTheme.typography.titleMedium)
-                        Text("Type: ${location.type}", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LocationDetailScreen(locationId: Int, onBackClick: () -> Unit) {
-    val location = LocationDb.getLocationById(locationId)
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Location details", color = MaterialTheme.colorScheme.onPrimary) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            )
-        }
-    ) { paddingValues ->
-        location?.let {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("ID: ${it.id}", style = MaterialTheme.typography.bodyLarge)
-                Text("Name: ${it.name}", style = MaterialTheme.typography.bodyLarge)
-                Text("Type: ${it.type}", style = MaterialTheme.typography.bodyLarge)
-                Text("Dimension: ${it.dimension}", style = MaterialTheme.typography.bodyLarge)
-            }
-        }
-    }
-}
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 fun NavGraphBuilder.profileGraph(rootNavController: NavHostController) {
@@ -247,8 +164,6 @@ fun NavGraphBuilder.profileGraph(rootNavController: NavHostController) {
     }
 }
 
-
-
 @Composable
 fun LoginScreen(
     onStartClick: () -> Unit
@@ -260,10 +175,8 @@ fun LoginScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-
         Spacer(modifier = Modifier.height(60.dp))
 
-        // Logo de Rick & Morty (placeholder)
         Box(
             modifier = Modifier
                 .size(200.dp)
@@ -281,7 +194,6 @@ fun LoginScreen(
             )
         }
 
-        // Botón Empezar
         Button(
             onClick = onStartClick,
             modifier = Modifier
@@ -298,7 +210,6 @@ fun LoginScreen(
             )
         }
 
-
         Text(
             text = "Juan Jose Rivas Alvarez - 24856",
             style = MaterialTheme.typography.bodyMedium,
@@ -312,9 +223,11 @@ fun LoginScreen(
 @Composable
 fun CharactersScreen(
     navController: NavHostController,
-    onCharacterClick: (Int) -> Unit
+    onCharacterClick: (Int) -> Unit,
+    viewModel: CharactersViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
         topBar = {
@@ -331,27 +244,37 @@ fun CharactersScreen(
             )
         }
     ) { paddingValues ->
-
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Usando los datos de CharacterDb
-            val characters = CharacterDb.getAllCharacters()
-
-            items(characters) { character ->
-                CharacterItem(
-                    character = character,
-                    onClick = { onCharacterClick(character.id) }
-                )
+            when {
+                uiState.isLoading -> {
+                    LoadingLayout()
+                }
+                uiState.hasError -> {
+                    ErrorLayout(onRetryClick = { viewModel.loadCharacters() })
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(uiState.data) { character ->
+                            CharacterItem(
+                                character = character,
+                                onClick = { onCharacterClick(character.id) }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 
-    // Manejar back button para cerrar la app
     BackHandler {
         (context as ComponentActivity).finish()
     }
@@ -376,7 +299,6 @@ fun CharacterItem(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Imagen del personaje usando Coil
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(character.image)
@@ -387,14 +309,12 @@ fun CharacterItem(
                     .size(60.dp)
                     .clip(CircleShape),
                 contentScale = ContentScale.Crop,
-                // Fallback en caso de error
                 placeholder = null,
                 error = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_gallery)
             )
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Información del personaje
             Column {
                 Text(
                     text = character.name,
@@ -415,11 +335,10 @@ fun CharacterItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CharacterDetailScreen(
-    characterId: Int,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    viewModel: CharacterDetailViewModel = viewModel()
 ) {
-    // Obtener el personaje por ID
-    val character = CharacterDb.getCharacterById(characterId)
+    val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
         topBar = {
@@ -445,49 +364,58 @@ fun CharacterDetailScreen(
             )
         }
     ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                uiState.isLoading -> {
+                    LoadingLayout()
+                }
+                uiState.hasError -> {
+                    ErrorLayout(onRetryClick = { viewModel.loadCharacter() })
+                }
+                else -> {
+                    uiState.data?.let { char ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(char.image)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = "Avatar de ${char.name}",
+                                modifier = Modifier
+                                    .size(150.dp)
+                                    .clip(CircleShape),
+                                contentScale = ContentScale.Crop,
+                                placeholder = null,
+                                error = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_gallery)
+                            )
 
-        character?.let { char ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+                            Spacer(modifier = Modifier.height(24.dp))
 
-                // Imagen del personaje grande usando Coil
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(char.image)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = "Avatar de ${char.name}",
-                    modifier = Modifier
-                        .size(150.dp)
-                        .clip(CircleShape),
-                    contentScale = ContentScale.Crop,
-                    // Fallback en caso de error
-                    placeholder = null,
-                    error = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_gallery)
-                )
+                            Text(
+                                text = char.name,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(modifier = Modifier.height(32.dp))
 
-                // Nombre del personaje
-                Text(
-                    text = char.name,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                // Detalles del personaje
-                CharacterDetailItem("Species:", char.species)
-                CharacterDetailItem("Status:", char.status)
-                CharacterDetailItem("Gender:", char.gender)
+                            CharacterDetailItem("Species:", char.species)
+                            CharacterDetailItem("Status:", char.status)
+                            CharacterDetailItem("Gender:", char.gender)
+                        }
+                    }
+                }
             }
         }
     }
@@ -520,6 +448,117 @@ fun CharacterDetailItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun LocationsScreen(
+    onLocationClick: (Int) -> Unit,
+    viewModel: LocationsViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Locations", color = MaterialTheme.colorScheme.onPrimary) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                uiState.isLoading -> {
+                    LoadingLayout()
+                }
+                uiState.hasError -> {
+                    ErrorLayout(onRetryClick = { viewModel.loadLocations() })
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(uiState.data) { location ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onLocationClick(location.id) }
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(location.name, style = MaterialTheme.typography.titleMedium)
+                                    Text("Type: ${location.type}", style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LocationDetailScreen(
+    onBackClick: () -> Unit,
+    viewModel: LocationDetailViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Location details", color = MaterialTheme.colorScheme.onPrimary) },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onPrimary)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when {
+                uiState.isLoading -> {
+                    LoadingLayout()
+                }
+                uiState.hasError -> {
+                    ErrorLayout(onRetryClick = { viewModel.loadLocation() })
+                }
+                else -> {
+                    uiState.data?.let { location ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("ID: ${location.id}", style = MaterialTheme.typography.bodyLarge)
+                            Text("Name: ${location.name}", style = MaterialTheme.typography.bodyLarge)
+                            Text("Type: ${location.type}", style = MaterialTheme.typography.bodyLarge)
+                            Text("Dimension: ${location.dimension}", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun ProfileScreen(
     onLogoutClick: () -> Unit
 ) {
@@ -541,10 +580,9 @@ fun ProfileScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Imagen de perfil
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
-                    .data("https://i.imgur.com/0y8Ftya.png") // 🔥 Cambia por tu imagen personal o una que te represente
+                    .data("https://i.imgur.com/0y8Ftya.png")
                     .crossfade(true)
                     .build(),
                 contentDescription = "Profile picture",
@@ -554,7 +592,6 @@ fun ProfileScreen(
                 contentScale = ContentScale.Crop
             )
 
-            // Nombre y carné
             Text(
                 text = "Juan José Rivas Alvarez",
                 style = MaterialTheme.typography.headlineSmall,
@@ -569,7 +606,6 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(40.dp))
 
-            // Botón de cerrar sesión
             Button(
                 onClick = onLogoutClick,
                 modifier = Modifier.fillMaxWidth()
@@ -577,16 +613,5 @@ fun ProfileScreen(
                 Text("Cerrar sesión")
             }
         }
-    }
-}
-
-
-
-
-@Preview(showBackground = true)
-@Composable
-fun LoginScreenPreview() {
-    Lab8Theme {
-        LoginScreen(onStartClick = {})
     }
 }
